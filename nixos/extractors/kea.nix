@@ -52,12 +52,12 @@ in
         listToAttrs (
           map (
             subnet:
-            nameValuePair "${subnet.interface}" {
+            nameValuePair subnet.interface {
               network = "${config.topology.self.id}-kea${
                 optionalString (length subnets > 1) "-${toString subnet._topologyId}"
               }";
             }
-          ) subnets
+          ) (filter (subnet: (subnet.interface or null) != null) subnets)
         );
     in
     mkIf config.topology.extractors.kea.enable {
