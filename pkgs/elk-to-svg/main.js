@@ -198,8 +198,14 @@ function renderGraph(g, options, scaleFactor = 1.0) {
         Buffer.from(node_d.id).toString("base64url"),
       );
 
+      // The ports may need more room than the svg, so extend its background to the whole node
+      const background = node_d.svg.background
+        ? svg`<rect width="${node_d.width}" height="${node_d.height}" rx="${12 * node_d.svg.scale}" fill="${node_d.svg.background}"/>`
+        : "";
+
       return svg`
                 <g transform="translate(${node_d.x.toString()} ${node_d.y.toString()})">
+                    ${background}
                     <g transform="scale(${node_d.svg.scale} ${node_d.svg.scale})">
 						${content}
                     </g>

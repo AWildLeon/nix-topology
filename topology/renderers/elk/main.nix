@@ -71,6 +71,9 @@ let
           svg = {
             file = config.lib.renderers.svg.node.mkPreferredRender node;
             scale = 0.8;
+          }
+          // optionalAttrs (node.renderer.preferredType == "card" || node.hardware.image == null) {
+            background = "#101419"; # Same as the card
           };
           properties = {
             "portLabels.placement" = "OUTSIDE";
