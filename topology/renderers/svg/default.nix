@@ -279,7 +279,12 @@ let
             </div>
 
             <div tw="flex flex-row w-full justify-center">
-              ${mkImageMaybe "h-24" node.hardware.image}
+              ${
+                # An svg has no intrinsic width here, so with only a height it is stretched
+                mkImageMaybe (
+                  if node.hardware.image != null && hasSuffix ".svg" node.hardware.image then "w-24 h-24" else "h-24"
+                ) node.hardware.image
+              }
             </div>
           '';
       };
