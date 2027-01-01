@@ -29,9 +29,249 @@ function svg(strings, ...values) {
   return str;
 }
 
+// Removes the points at which a line doesn't visibly bend. ELK adds some where an
+// edge crosses the border of a node, and rounding those would draw a small bump.
+function withoutStraightBends(points) {
+  return points.reduce((result, point, i) => {
+    const last = result[result.length - 1];
+    const next = points[i + 1];
+    if (last && next) {
+      const [ax, ay] = [point.x - last.x, point.y - last.y];
+      const [bx, by] = [next.x - point.x, next.y - point.y];
+      const lengths = Math.hypot(ax, ay) * Math.hypot(bx, by);
+      const isStraight =
+        lengths === 0 ||
+        (Math.abs(ax * by - ay * bx) < 0.05 * lengths && ax * bx + ay * by > 0);
+      if (isStraight) return result;
+    }
+    return [...result, point];
+  }, []);
+}
+
+const sectionPoints = (section) => [
+  section.startPoint,
+  ...(section.bendPoints || []),
+  section.endPoint,
+];
+
+// Space around a node that is pinned to the top of its parent
+const pinnedMargin = 30;
+
+// Moves the nodes with `pinToTop` to the top of their parent, into the padding that
+// was reserved for them, and extends their edges accordingly.
+function pinNodes(graph) {
+  const origins = new Map([[graph.id, { x: 0, y: 0 }]]);
+  const ports = new Map();
+  const pinned = [];
+  const visit = (node, origin) => {
+    const own = { x: origin.x + node.x, y: origin.y + node.y };
+    origins.set(node.id, own);
+    (node.ports || []).forEach((port) => ports.set(port.id, port));
+    if (node.pinToTop) pinned.push(node);
+    (node.children || []).forEach((child) => visit(child, own));
+  };
+  graph.children.forEach((child) => visit(child, origins.get(graph.id)));
+
+  const labelWidth = (port) =>
+    Math.max(0, ...((port && port.labels) || []).map((label) => label.width));
+
+  for (const node of pinned) {
+    const isWest = (port) => port.x + port.width / 2 < node.width / 2;
+    const west = (node.ports || [])
+      .filter(isWest)
+      .sort((a, b) => a.y - b.y)
+      .map((port) => port.id);
+    const dy = pinnedMargin - node.y;
+    const dx = west.length > 0 ? 0 : pinnedMargin - node.x;
+    const own = origins.get(node.id);
+
+    for (const edge of graph.edges) {
+      const fromNode = (node.ports || []).some((x) => x.id === edge.sources[0]);
+      const toNode = (node.ports || []).some((x) => x.id === edge.targets[0]);
+      if (fromNode === toNode) continue;
+      const port = ports.get(fromNode ? edge.sources[0] : edge.targets[0]);
+      const other = ports.get(fromNode ? edge.targets[0] : edge.sources[0]);
+      const origin = origins.get(edge.container);
+
+      for (const section of edge.sections || []) {
+        let points = withoutStraightBends(sectionPoints(section));
+        if (toNode) points.reverse();
+        const [start, next, afterNext] = points;
+        const end = { x: start.x + dx, y: start.y + dy };
+
+        if (isWest(port)) {
+          // The topmost port gets the outermost line, so that they don't cross
+          const fromInside = west.length - 1 - west.indexOf(port.id);
+          const widest = Math.max(
+            ...west.map((id) => labelWidth(ports.get(id))),
+          );
+          const x = own.x - origin.x - widest - 14 - 8 * fromInside;
+          points = [end, { x, y: end.y }, { x, y: start.y }, next];
+          points.push(...(afterNext ? sliceFrom(section, toNode, 2) : []));
+        } else if (afterNext && Math.abs(afterNext.x - next.x) < 1) {
+          points = [
+            end,
+            { x: next.x, y: end.y },
+            ...sliceFrom(section, toNode, 2),
+          ];
+        } else {
+          const x =
+            (start.x + labelWidth(port) + next.x - labelWidth(other)) / 2;
+          points = [end, { x, y: end.y }, { x, y: start.y }, next];
+          points.push(...(afterNext ? sliceFrom(section, toNode, 2) : []));
+        }
+
+        if (toNode) points.reverse();
+        section.startPoint = points[0];
+        section.bendPoints = points.slice(1, -1);
+        section.endPoint = points[points.length - 1];
+      }
+    }
+
+    node.x += dx;
+    node.y += dy;
+    // It was laid out with only the height that its ports need
+    node.height = Math.max(node.height, node.svg.height * node.svg.scale);
+  }
+
+  function sliceFrom(section, reversed, n) {
+    const points = withoutStraightBends(sectionPoints(section));
+    return (reversed ? points.reverse() : points).slice(n);
+  }
+}
+
+// ELK places nodes in columns, and a node with others inside of it is as wide as one
+// column. What is connected to something next to such a node ends up far away from it.
+// This moves the nodes with `pullCloser` back along their edge to the first free space.
+function pullNodesCloser(graph) {
+  const origins = new Map([[graph.id, { x: 0, y: 0 }]]);
+  const ports = new Map();
+  const labels = [];
+  const visit = (node, origin, top) => {
+    const own = { x: origin.x + node.x, y: origin.y + node.y };
+    origins.set(node.id, own);
+    for (const port of node.ports || []) {
+      ports.set(port.id, { port, node, top });
+      for (const label of port.labels || []) {
+        labels.push({
+          top,
+          x: own.x + port.x + label.x,
+          y: own.y + port.y + label.y,
+          width: label.width,
+          height: label.height,
+        });
+      }
+    }
+    (node.children || []).forEach((child) => visit(child, own, top));
+  };
+  graph.children.forEach((child) => visit(child, origins.get(graph.id), child));
+
+  const absolutePoints = (edge, section) => {
+    const origin = origins.get(edge.container);
+    return sectionPoints(section).map((p) => ({
+      x: p.x + origin.x,
+      y: p.y + origin.y,
+    }));
+  };
+  const overlaps = (a, b) =>
+    a.x < b.x + b.width &&
+    b.x < a.x + a.width &&
+    a.y < b.y + b.height &&
+    b.y < a.y + a.height;
+  const labelWidth = (port) =>
+    Math.max(0, ...(port.labels || []).map((label) => label.width));
+
+  for (const node of graph.children.filter((x) => x.pullCloser)) {
+    const edges = graph.edges.filter((edge) =>
+      [edge.sources[0], edge.targets[0]].some(
+        (id) => ports.has(id) && ports.get(id).node === node,
+      ),
+    );
+    if (edges.length !== 1 || (edges[0].sections || []).length !== 1) continue;
+    const [edge] = edges;
+    const [section] = edge.sections;
+    const isSource = ports.get(edge.sources[0]).node === node;
+    const own = ports.get(isSource ? edge.sources[0] : edge.targets[0]).port;
+    const other = ports.get(isSource ? edge.targets[0] : edge.sources[0]);
+    if (own.x + own.width / 2 > node.width / 2) continue;
+
+    let points = withoutStraightBends(absolutePoints(edge, section));
+    if (isSource) points.reverse();
+
+    const obstacles = [
+      ...graph.children.filter((x) => x !== node),
+      ...labels.filter((x) => x.top !== node),
+      ...graph.edges
+        .filter((x) => x !== edge)
+        .flatMap((x) =>
+          (x.sections || []).flatMap((y) => {
+            const path = absolutePoints(x, y);
+            return path.slice(1).map((end, i) => ({
+              x: Math.min(path[i].x, end.x),
+              y: Math.min(path[i].y, end.y),
+              width: Math.abs(path[i].x - end.x) + 1,
+              height: Math.abs(path[i].y - end.y) + 1,
+            }));
+          }),
+        ),
+    ];
+
+    const space = 20;
+    const portHeight = own.y + own.height / 2;
+    const start =
+      points[0].x + labelWidth(other.port) + labelWidth(own) + space;
+    const end = points[points.length - 1];
+    const find = () => {
+      for (let i = 1; i < points.length; i++) {
+        const [a, b] = [points[i - 1], points[i]];
+        if (Math.abs(a.y - b.y) > 1 || b.x < a.x) continue;
+        const from = Math.max(
+          start,
+          i === 1 ? a.x : a.x + labelWidth(own) + space,
+        );
+        for (let x = from; x < b.x; x += 10) {
+          const box = {
+            x: x - labelWidth(own) - space / 2,
+            y: a.y - portHeight - space,
+            width: node.width + labelWidth(own) + 1.5 * space,
+            height: node.height + 2 * space,
+          };
+          if (!obstacles.some((obstacle) => overlaps(box, obstacle))) {
+            return { i, x, y: a.y };
+          }
+        }
+      }
+    };
+    const found = find();
+    if (!found) continue;
+
+    const origin = origins.get(edge.container);
+    points = [...points.slice(0, found.i), { x: found.x, y: found.y }];
+    points = points.map((p) => ({ x: p.x - origin.x, y: p.y - origin.y }));
+    if (isSource) points.reverse();
+    section.startPoint = points[0];
+    section.bendPoints = points.slice(1, -1);
+    section.endPoint = points[points.length - 1];
+    const [dx, dy] = [found.x - end.x, found.y - end.y];
+    node.x += dx;
+    node.y += dy;
+    labels
+      .filter((x) => x.top === node)
+      .forEach((label) => {
+        label.x += dx;
+        label.y += dy;
+      });
+  }
+
+  graph.width =
+    12 + Math.max(...graph.children.map((node) => node.x + node.width));
+}
+
 function createSvgPath(data, radius) {
-  const { startPoint, endPoint } = data;
-  const bendPoints = data.bendPoints || [];
+  const points = withoutStraightBends(sectionPoints(data));
+  const startPoint = points[0];
+  const endPoint = points[points.length - 1];
+  const bendPoints = points.slice(1, -1);
   let path = `M ${startPoint.x} ${startPoint.y}`;
 
   let lx = startPoint.x;
@@ -432,7 +672,7 @@ program
       }),
     );
 
-    const preprocessNode = (node) => {
+    const preprocessNode = (node, parent) => {
       if (node.svg) {
         // Load svg
         let content = syncFs.readFileSync(node.svg.file, {
@@ -468,24 +708,80 @@ program
         if (!node.properties) {
           node.properties = {};
         }
+        if (node.pinToTop) {
+          const height = Math.max(node.height, 45 * (node.ports || []).length);
+          parent.layoutOptions["org.eclipse.elk.padding"] =
+            `[top=${height + 2 * pinnedMargin},left=${pinnedMargin},bottom=${pinnedMargin},right=${pinnedMargin}]`;
+          node.height = 10;
+        }
         node.properties["nodeSize.minimum"] = `(${node.width},${node.height})`;
         node.properties["nodeSize.constraints"] =
           "[MINIMUM_SIZE, PORTS, PORT_LABELS]";
       }
 
       if (node.children) {
-        node.children.forEach(preprocessNode);
+        node.children.forEach((child) => preprocessNode(child, node));
       }
     };
 
-    graph.children.forEach(preprocessNode);
+    graph.children.forEach((child) => preprocessNode(child, graph));
     //var mergedEdges = mergeEdges(graph.edges);
 
     //console.log(JSON.stringify(graph));
-    const layoutedGraph = await elk.layout(graph).catch(function (e) {
-      console.error(e);
-      process.exit(1);
-    });
+    const layout = (g) =>
+      elk.layout(g).catch(function (e) {
+        console.error(e);
+        process.exit(1);
+      });
+
+    // ELK doesn't place unconnected parts of a graph next to each other if edges
+    // may cross the border of nodes, so do that here for the legends
+    const legendsId = "children.legends";
+    const legends = graph.children.find((x) => x.id === legendsId);
+    const separateLegends =
+      legends &&
+      (graph.layoutOptions || {})["org.eclipse.elk.hierarchyHandling"] ===
+        "INCLUDE_CHILDREN";
+    let legendsGraph;
+    if (separateLegends) {
+      const inLegends = (edge) => edge.sources[0].startsWith(legendsId + ".");
+      graph.children = graph.children.filter((x) => x !== legends);
+      legendsGraph = await layout({
+        id: "legends-root",
+        layoutOptions: { "org.eclipse.elk.algorithm": "layered" },
+        children: [legends],
+        edges: (graph.edges || []).filter(inLegends),
+      });
+      graph.edges = (graph.edges || []).filter((edge) => !inLegends(edge));
+    }
+
+    const layoutedGraph = await layout(graph);
+    pinNodes(layoutedGraph);
+    pullNodesCloser(layoutedGraph);
+
+    if (separateLegends) {
+      const offset = legendsGraph.width;
+      const shift = (point) => (point.x += offset);
+      layoutedGraph.children.forEach(shift);
+      // The edges of other containers are relative to them
+      layoutedGraph.edges
+        .filter((edge) => edge.container === layoutedGraph.id)
+        .flatMap((edge) => edge.sections || [])
+        .forEach((section) =>
+          [
+            section.startPoint,
+            ...(section.bendPoints || []),
+            section.endPoint,
+          ].forEach(shift),
+        );
+      layoutedGraph.children.push(...legendsGraph.children);
+      layoutedGraph.edges.push(...legendsGraph.edges);
+      layoutedGraph.width += offset;
+      layoutedGraph.height = Math.max(
+        layoutedGraph.height,
+        legendsGraph.height,
+      );
+    }
 
     // Move edges to the node containing them, so we can render them with the correct offset later
     const acquireEdges = (node) => {

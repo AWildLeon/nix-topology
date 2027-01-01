@@ -22,6 +22,7 @@ Large topologies can become hard to read. These options remove things from the d
 
 - `nodes.<name>.interfaces.<name>.hidden` hides an interface and its connections.
 - `nodes.<name>.renderer.hideGuestConnections` hides the lines from a node to its guests. They are still listed on its card.
+- `nodes.<name>.renderer.guestsInside` draws a box around a node and its guests instead of connecting them by lines.
 - `nodes.<name>.renderer.hideInNetworkView` hides a node in the network-centric view, for example a switch.
 
 ## 👾 Icons

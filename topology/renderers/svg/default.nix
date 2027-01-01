@@ -224,7 +224,8 @@ let
         node:
         let
           services = filter (x: !x.hidden) (attrValues node.services);
-          guests = filter (x: x.parent == node.id) (attrValues config.nodes);
+          # Guests that are drawn inside don't have to be listed
+          guests = filter (x: x.parent == node.id && !node.renderer.guestsInside) (attrValues config.nodes);
           interfaces = filter (x: !x.hidden) (attrValues node.interfaces);
         in
         {

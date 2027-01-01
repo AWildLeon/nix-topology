@@ -121,6 +121,15 @@ f {
               default = false;
             };
 
+            guestsInside = mkOption {
+              description = ''
+                Whether to draw this node and its guests inside of a box in the main view, instead of
+                connecting them by a line. Guests can have guests inside of them, too.
+              '';
+              type = types.bool;
+              default = false;
+            };
+
             hideInNetworkView = mkOption {
               description = ''
                 Whether to hide this node in the network-centric view. Useful for switches, when
