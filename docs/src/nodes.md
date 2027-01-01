@@ -16,6 +16,11 @@ this may pre-select some configuration options such as the rendering style.
 Nodes have many options, so be sure to read through the option reference
 if you want to manually add something more complex.
 
+## 🌉 Virtual switches
+
+Set `topology.extractors.bridge.enable = true;` in a NixOS configuration to show the bridges that
+connect its containers and microvms as switches.
+
 ## 🧹 Reducing clutter
 
 Large topologies can become hard to read. These options remove things from the diagrams:

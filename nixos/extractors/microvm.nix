@@ -65,7 +65,7 @@ in
                         inherit (i) mac;
                         physicalConnections = [
                           {
-                            node = config.topology.id;
+                            node = config.topology.extractors.bridge.bridgedTaps.${i.id} or config.topology.id;
                             interface = i.id;
                             renderer.reverse = true;
                           }

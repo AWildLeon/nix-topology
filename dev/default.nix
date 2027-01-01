@@ -42,6 +42,7 @@
           service-registry-override = import ./service-registry-override-test.nix {
             inherit self pkgs system;
           };
+          bridge-extraction = import ./bridge-extraction-test.nix { inherit self pkgs system; };
           svg-render = import ./svg-render-test.nix { inherit self pkgs system; };
         }
         // mkServiceDefChecks {
