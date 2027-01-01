@@ -16,6 +16,14 @@ this may pre-select some configuration options such as the rendering style.
 Nodes have many options, so be sure to read through the option reference
 if you want to manually add something more complex.
 
+## 🧹 Reducing clutter
+
+Large topologies can become hard to read. These options remove things from the diagrams:
+
+- `nodes.<name>.interfaces.<name>.hidden` hides an interface and its connections.
+- `nodes.<name>.renderer.hideGuestConnections` hides the lines from a node to its guests. They are still listed on its card.
+- `nodes.<name>.renderer.hideInNetworkView` hides a node in the network-centric view, for example a switch.
+
 ## 👾 Icons
 
 There are several icons included in nix-topology, which you can access by setting

@@ -67,7 +67,7 @@ in
 rec {
   diagram = mkDiagram (
     flatten (map netToElk (attrValues config.networks))
-    ++ flatten (map nodeToElk (attrValues config.nodes))
+    ++ flatten (map nodeToElk (filter (x: !x.renderer.hideInNetworkView) (attrValues config.nodes)))
   );
   render = mkRender "network" diagram;
 }

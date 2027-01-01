@@ -81,7 +81,7 @@ let
         };
       }
     ]
-    ++ optional (node.parent != null) (
+    ++ optional (node.parent != null && !config.nodes.${node.parent}.renderer.hideGuestConnections) (
       {
         children."node:${node.parent}".ports.guests = mkPort {
           properties."port.side" = "EAST";

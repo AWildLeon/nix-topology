@@ -111,6 +111,24 @@ f {
               default = "card";
               defaultText = ''"card" # defaults to card but is also derived from the deviceType if possible.'';
             };
+
+            hideGuestConnections = mkOption {
+              description = ''
+                Whether to hide the connections from this node to its guests in the main view.
+                The guests are still listed on the card of this node.
+              '';
+              type = types.bool;
+              default = false;
+            };
+
+            hideInNetworkView = mkOption {
+              description = ''
+                Whether to hide this node in the network-centric view. Useful for switches, when
+                the network they distribute is already shown.
+              '';
+              type = types.bool;
+              default = false;
+            };
           };
         };
 
