@@ -164,7 +164,7 @@ let
     node = rec {
       mkInterface = interface: /* html */ ''
         <div tw="flex flex-col flex-none items-center border-[#21262e] border-2 rounded-lg px-2 py-1 m-1">
-          ${mkImage "w-8 h-8 m-1" (config.lib.icons.get interface.icon)}
+          ${mkImageMaybe "w-8 h-8 m-1" (config.lib.icons.get interface.icon)}
           <span tw="font-bold text-xs">${interface.id}</span>
         </div>
       '';
