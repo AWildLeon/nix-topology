@@ -289,7 +289,7 @@ f {
 
                   addressFormatter = mkOption {
                     description = "A function to format a list of addresses.";
-                    default = lib.concatStringsSep "\n";
+                    default = lib.concatStringsSep ", ";
                     type = types.functionTo types.str;
                   };
 
