@@ -3,6 +3,7 @@ let
   inherit (lib)
     any
     attrValues
+    filter
     flatten
     flip
     optional
@@ -43,7 +44,11 @@ let
           )
           (
             optional
-              (!interface.renderer.hidePhysicalConnections && !otherInterface.renderer.hidePhysicalConnections)
+              (
+                !otherInterface.hidden
+                && !interface.renderer.hidePhysicalConnections
+                && !otherInterface.renderer.hidePhysicalConnections
+              )
               (
                 mkEdge (idForInterface node interface.id) (idForInterface config.nodes.${conn.node} conn.interface)
                   conn.renderer.reverse
@@ -90,7 +95,7 @@ let
         style.stroke-linecap = "round";
       }
     )
-    ++ map (nodeInterfaceToElk node) (attrValues node.interfaces);
+    ++ map (nodeInterfaceToElk node) (filter (x: !x.hidden) (attrValues node.interfaces));
 in
 rec {
   diagram = mkDiagram (

@@ -249,6 +249,12 @@ f {
                     default = submod.config._module.args.name;
                   };
 
+                  hidden = mkOption {
+                    description = "Whether this interface and its connections should be hidden from graphs. Networks are still propagated through it.";
+                    type = types.bool;
+                    default = false;
+                  };
+
                   virtual = mkOption {
                     description = "Whether this is a virtual interface.";
                     type = types.bool;

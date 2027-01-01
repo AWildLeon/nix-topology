@@ -225,6 +225,7 @@ let
         let
           services = filter (x: !x.hidden) (attrValues node.services);
           guests = filter (x: x.parent == node.id) (attrValues config.nodes);
+          interfaces = filter (x: !x.hidden) (attrValues node.interfaces);
         in
         {
           width = 480;
@@ -241,11 +242,9 @@ let
               ${mkImageMaybe "w-12 h-12 ml-4" (config.lib.icons.get node.deviceIcon)}
             </div>
 
-            ${optionalString (
-              node.interfaces != { }
-            ) ''<div tw="flex flex-row flex-wrap items-center my-2 mx-3">''}
-            ${concatLines (map mkInterface (attrValues node.interfaces))}
-            ${optionalString (node.interfaces != { }) "</div>"}
+            ${optionalString (interfaces != [ ]) ''<div tw="flex flex-row flex-wrap items-center my-2 mx-3">''}
+            ${concatLines (map mkInterface interfaces)}
+            ${optionalString (interfaces != [ ]) "</div>"}
 
             ${concatLines (map mkGuest guests)}
             ${optionalString (guests != [ ]) spacingMt2}

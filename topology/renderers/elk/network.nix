@@ -1,6 +1,11 @@
 { config, lib, ... }@args:
 let
-  inherit (lib) attrValues flatten optionalAttrs;
+  inherit (lib)
+    attrValues
+    filter
+    flatten
+    optionalAttrs
+    ;
 
   inherit (import ./lib.nix args)
     idForInterface
@@ -57,7 +62,7 @@ let
         };
       }
     ]
-    ++ map (nodeInterfaceToElk node) (attrValues node.interfaces);
+    ++ map (nodeInterfaceToElk node) (filter (x: !x.hidden) (attrValues node.interfaces));
 in
 rec {
   diagram = mkDiagram (
