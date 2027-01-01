@@ -463,7 +463,8 @@ program
           node.properties = {};
         }
         node.properties["nodeSize.minimum"] = `(${node.width},${node.height})`;
-        node.properties["nodeSize.constraints"] = "[MINIMUM_SIZE]";
+        node.properties["nodeSize.constraints"] =
+          "[MINIMUM_SIZE, PORTS, PORT_LABELS]";
       }
 
       if (node.children) {
